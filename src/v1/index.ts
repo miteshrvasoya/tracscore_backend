@@ -18,21 +18,24 @@ const router = Router();
 //Validate Basic details
 router.use(checkRequiredDetails);
 
-const openAPIs: string[] = [
-  '/auth/login',
-  '/auth/signup',
-  '/matches/list',
-  '/matches/list/status',
-  "/matches/commentary",
-  "/matches/scorecard",
-  "/matches/highlights",
-  "/matches/overs",
-  "/matches/live"
+const openAPIRegex: RegExp[] = [
+  /^\/auth\/login$/,
+  /^\/auth\/signup$/,
+  /^\/matches\/list$/,
+  /^\/matches\/list\/status$/,
+  /^\/matches\/commentary$/,
+  /^\/matches\/scorecard$/,
+  /^\/matches\/highlights$/,
+  /^\/matches\/overs$/,
+  /^\/matches\/live$/,
+  /^\/matches\/[a-zA-Z0-9_-]+$/, // handles /matches/:matchId
 ];
 
 async function checkRequiredDetails(req: Request | any, res: Response, next: NextFunction) {
+  const isOpen = openAPIRegex.some((pattern) => pattern.test(req.path))
+
   //Allow Open Access APIs
-  if (openAPIs.includes(req?._parsedUrl.pathname)) {
+  if (isOpen) {
     next();
   } else {
     const schema = Joi.object({

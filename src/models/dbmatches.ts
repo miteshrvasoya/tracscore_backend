@@ -492,4 +492,73 @@ export class dbMatches extends db {
     return return_data;
   }
 
+  async fetchMatchById(match_id: number) {
+    try {
+      // Step 1: Fetch base match + team + tournament details
+      const matchQuery = `
+      SELECT 
+        m.id as match_id,
+        m.status,
+        m.start_time as date,
+        m.venue,
+        t.title as tournament_name,
+        t1.id as team1_id, t1.short_name as team1_name, t1.logo_url as team1_logo,
+        t2.id as team2_id, t2.short_name as team2_name, t2.logo_url as team2_logo
+      FROM matches m
+      JOIN tournaments t ON m.tournament_id = t.id
+      JOIN teams t1 ON t1.id = (string_to_array(m.team_ids, ','))[1]::INTEGER
+      JOIN teams t2 ON t2.id = (string_to_array(m.team_ids, ','))[2]::INTEGER
+      WHERE m.id = $1;
+      `;
+      const matchResult = await this.executeQuery(matchQuery, [match_id])
+      if (!matchResult || matchResult.length === 0) return null
+
+      const match = matchResult[0]
+
+      // Step 2: Fetch score info for both teams
+      const scoreQuery = `
+      SELECT team_id, CONCAT(runs, '/', wickets) AS score, overs 
+      FROM match_scores 
+      WHERE match_id = $1
+    `
+      const scores = await this.executeQuery(scoreQuery, [match_id])
+      const scoreMap: Record<string, { score: string, overs: string }> = {}
+      scores.forEach((row: any) => {
+        scoreMap[row.team_id] = {
+          score: row.score,
+          overs: row.overs
+        }
+      })
+
+      // Step 3: Build final object
+      return {
+        id: match.match_id,
+        status: match.status,
+        result: match.result,
+        date: match.date.toISOString().split("T")[0],
+        time: match.date.toISOString().split("T")[1].slice(0, 5),
+        venue: match.venue,
+        tournament: match.tournament_name,
+        team1: {
+          id: match.team1_id,
+          name: match.team1_name,
+          code: match.team1_code,
+          logo: match.team1_logo,
+          score: scoreMap[match.team1_id]?.score || null,
+          overs: scoreMap[match.team1_id]?.overs || null
+        },
+        team2: {
+          id: match.team2_id,
+          name: match.team2_name,
+          code: match.team2_code,
+          logo: match.team2_logo,
+          score: scoreMap[match.team2_id]?.score || null,
+          overs: scoreMap[match.team2_id]?.overs || null
+        }
+      }
+    } catch (error) {
+      console.error("Error fetching match header data:", error)
+      return null
+    }
+  }
 }

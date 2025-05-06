@@ -281,3 +281,12 @@ export const liveMatchDetails = async (req: Request, res: Response) => {
   return return_data;
 }
 
+export const fetchMatchById = async (req: Request, res: Response) => {
+  let return_data: returnWithData = {...returnWithDataDefault};
+  let match_id: number = Number(req.params.matchId);
+  let matchesObj = new dbMatches();
+  let result: any = await matchesObj.fetchMatchById(match_id);
+
+  sendResponse(res, result);
+  return return_data;
+}
