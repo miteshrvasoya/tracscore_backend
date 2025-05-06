@@ -49,18 +49,22 @@ export const listMatches = async (req: Request, res: Response) => {
 }
 
 export const listLiveMatches = async (req: Request, res: Response) => {
-  console.log("List Matches Req: ", req.body);
   let return_data: returnWithData = {...returnWithDataDefault};
 
-  console.log("List Live Matches Req: ", req.body);
+  const status = req.query.status as string;
+
+  console.log("List Live Matches Req: ", status);
 
   let matchesObj = new dbMatches();
-  let matchesList: returnWithData = await matchesObj.listMatchesByStatus(req.body.status);
+  let matchesList: returnWithData = await matchesObj.listMatchesByStatus(status);
 
   console.log("Matches List: ", matchesList);
 
   if (matchesList.error) {
+    console.log("Error in fetching matches: ", matchesList.message);
+    return_data = { ...matchesList};
     sendResponse(res, return_data);
+    return false;
   }
 
   return_data.error = false;

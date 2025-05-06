@@ -118,7 +118,7 @@ export class dbMatches extends db {
 
   async listMatchesByStatus(status: string) {
     let return_data: returnWithData = { ...returnWithDataDefault };
-  
+
     const status_lower = status.toLowerCase();
     const valid_statuses = ["live", "upcoming", "completed"];
     if (!valid_statuses.includes(status_lower)) {
@@ -126,81 +126,111 @@ export class dbMatches extends db {
       return_data.message = "Invalid status type";
       return return_data;
     }
-  
+
     console.log(`Fetching ${status} matches`);
-  
+
     this.where += ` status = '${status_lower}'`;
     this.orderBy = " matches.start_time ASC";
-  
+
     let match_details: any[] = await this.select(`
-      matches.id AS match_id, matches.format, matches.organizer_id, matches.tournament_id, 
-      matches.team_ids, matches.toss_winner_team_id, matches.match_winner_team_id, 
-      matches.total_overs, matches.start_time, matches.status, matches.venue,
-      matches.notes_1, matches.toss_decision
-    `);
-  
+    matches.id AS match_id, matches.format, matches.organizer_id, matches.tournament_id, 
+    matches.team_ids, matches.toss_winner_team_id, matches.match_winner_team_id, 
+    matches.total_overs, matches.start_time, matches.status, matches.venue,
+    matches.notes_1, matches.toss_decision
+  `);
+
     if (!match_details || match_details.length <= 0) {
       return_data.data = [];
       return_data.error = false;
       return_data.message = `No ${status} Matches Found`;
       return return_data;
     }
-  
+
     let team_ids: number[] = [
       ...new Set(match_details.flatMap((match) => match.team_ids.split(",").map(Number)))
     ];
-  
+
     let teamsObj = new dbTeams();
     let teams_data: any[] = await teamsObj.fetchTeamsList(team_ids);
-  
+
     let match_ids: number[] = match_details.map(m => m.match_id);
     let match_scoresObj = new dbMatchScores();
     let match_scores = await match_scoresObj.fetchMatchScores(match_ids);
     let grouped_scores = lodash_groupBy(match_scores, "match_id");
-  
+
     let tournament_ids: number[] = [...new Set(match_details.map(match => match.tournament_id))];
     let seriesObj = new dbTournaments();
     let series_data = await seriesObj.fetchSeriesList(tournament_ids);
-  
+
     const getRelativeDate = (matchTime: string) => {
       const matchDate = new Date(matchTime);
       const today = new Date();
       const diffInDays = Math.floor((matchDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-  
+
       if (diffInDays === 0) return "Today";
       if (diffInDays === 1) return "Tomorrow";
       if (diffInDays === -1) return "Yesterday";
-      
+
       return matchDate.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
     };
-  
-    let match_data = match_details.map((match) => {
+
+    let match_data = await Promise.all(match_details.map(async (match) => {
       let [team1_id, team2_id] = match.team_ids.split(",").map(Number);
       let team1 = teams_data.find(t => t.team_id === team1_id) || {};
       let team2 = teams_data.find(t => t.team_id === team2_id) || {};
       let scoreDetails = grouped_scores[match.match_id] || [];
-  
+
       let team1_score = scoreDetails.find((s: any) => s.team_id === team1_id) || {};
       let team2_score = scoreDetails.find((s: any) => s.team_id === team2_id) || {};
-  
+
       const formatScore = (score: any) => {
         if (score.runs != null && score.wickets != null) {
           return `${score.runs}/${score.wickets}`;
         }
         return status_lower === "upcoming" ? null : "Yet to bat";
       };
-  
+
       const formatOvers = (score: any) => {
         return score.overs != null ? `${score.overs}` : null;
       };
-  
+
       let formattedDate = getRelativeDate(match.start_time);
       let formattedTime = new Date(match.start_time).toLocaleTimeString("en-IN", {
         hour: "2-digit",
         minute: "2-digit",
         hour12: false,
       }) + " IST";
-  
+
+      // 🔽 ADDITION: Fetch live batter and bowler summaries
+      let battingSummary = null;
+      let bowlingSummary = null;
+
+      if (status_lower === "live") {
+        // current not out batters
+        const batters = await this.executeQuery(`
+        SELECT CONCAT(p.first_name, ' ', p.last_name) as full_name, ps.runs_scored, ps.balls_faced
+        FROM player_scorecards ps
+        JOIN players p ON p.id = ps.player_id
+        WHERE ps.match_id = $1 AND ps.is_out = false
+        ORDER BY ps.batting_position ASC
+        LIMIT 2
+      `, [match.match_id]);
+
+        battingSummary = batters.map((b: any) => `${b.full_name} ${b.runs_scored}(${b.balls_faced})`).join(", ");
+
+        // top 2 bowlers
+        const bowlers = await this.executeQuery(`
+        SELECT CONCAT(p.first_name, ' ', p.last_name) as full_name, ps.wickets_taken, ps.runs_conceded
+        FROM player_scorecards ps
+        JOIN players p ON p.id = ps.player_id
+        WHERE ps.match_id = $1 AND ps.wickets_taken > 0
+        ORDER BY ps.wickets_taken DESC, ps.runs_conceded ASC
+        LIMIT 2
+      `, [match.match_id]);
+
+        bowlingSummary = bowlers.map((b: any) => `${b.full_name} ${b.wickets_taken}/${b.runs_conceded}`).join(", ");
+      }
+
       return {
         id: match.match_id,
         team1: {
@@ -220,19 +250,19 @@ export class dbMatches extends db {
         venue: match.venue || "Unknown Venue",
         tournament: (series_data.find((s: any) => s.series_id === match.tournament_id) || {}).series_name || "Tournament",
         status: status,
-        ...(status_lower === "completed" ? { result: match.notes_1 || "" } : {})
+        ...(status_lower === "completed" ? { result: match.notes_1 || "" } : {}),
+        ...(status_lower === "live" ? { battingSummary, bowlingSummary } : {})
       };
-    });
-  
-    console.log(`${status} Match Data in Dummy Format:`, match_data);
-  
+    }));
+
+    console.log(`${status} Match Data in Final Format:`, match_data);
+
     return_data.error = false;
     return_data.data = match_data;
     return_data.message = `${status} Matches Fetched`;
     return return_data;
   }
-  
-  
+
   async fetchMatch(match_id: number) {
     let return_data: returnWithData = { ...returnWithDataDefault };
 
@@ -328,12 +358,12 @@ export class dbMatches extends db {
     let targetRuns = 0;
 
     if (matchScores.length > 0) {
-        battingTeam = matchScores[0].team_id;
-        currentInning = matchScores[0].inning_no;
-        if (matchScores.length > 1) {
-            bowlingTeam = matchScores[1].team_id;
-            targetRuns = matchScores[1].runs + 1; // Target is 1 more than previous inning's score
-        }
+      battingTeam = matchScores[0].team_id;
+      currentInning = matchScores[0].inning_no;
+      if (matchScores.length > 1) {
+        bowlingTeam = matchScores[1].team_id;
+        targetRuns = matchScores[1].runs + 1; // Target is 1 more than previous inning's score
+      }
     }
 
     // Fetch team names
@@ -347,22 +377,22 @@ export class dbMatches extends db {
     // Create a mapping of team_id to team_name
     const teamMap: { [key: number]: string } = {};
     teams.forEach((team: any) => {
-        teamMap[team.id] = team.full_name;
+      teamMap[team.id] = team.full_name;
     });
 
     // Calculate match stats (CRR, RRR, etc.)
     let current_run_rate = 0, required_run_rate = 0, required_runs = 0, remaining_balls = 0, projected_score = 0;
     if (matchScores.length > 0) {
-        const { runs, overs } = matchScores[0];
-        current_run_rate = overs > 0 ? (runs / overs) : 0;
+      const { runs, overs } = matchScores[0];
+      current_run_rate = overs > 0 ? (runs / overs) : 0;
 
-        if (targetRuns > 0) {
-            required_runs = targetRuns - runs;
-            remaining_balls = 120 - (overs * 6); // Assuming a 20-over match (120 balls total)
-            required_run_rate = remaining_balls > 0 ? (required_runs / (remaining_balls / 6)) : 0;
-        }
+      if (targetRuns > 0) {
+        required_runs = targetRuns - runs;
+        remaining_balls = 120 - (overs * 6); // Assuming a 20-over match (120 balls total)
+        required_run_rate = remaining_balls > 0 ? (required_runs / (remaining_balls / 6)) : 0;
+      }
 
-        projected_score = Math.round(current_run_rate * 20);
+      projected_score = Math.round(current_run_rate * 20);
     }
 
     // Fetch top batsman
@@ -432,34 +462,34 @@ export class dbMatches extends db {
     return_data.error = false;
     return_data.message = "Match Details fetched";
     return_data.data.match_details = {
-        ...matchDetails[0],
-        toss_winner_team_name: teamMap[matchDetails[0]?.toss_winner_team_id] || "Unknown"
+      ...matchDetails[0],
+      toss_winner_team_name: teamMap[matchDetails[0]?.toss_winner_team_id] || "Unknown"
     };
     return_data.data.match_stats = {
-        battingTeam: {
-            id: battingTeam,
-            name: teamMap[battingTeam] || "Unknown"
-        },
-        bowlingTeam: {
-            id: bowlingTeam,
-            name: teamMap[bowlingTeam] || "Unknown"
-        },
-        currentInning,
-        targetRuns,
-        current_run_rate,
-        required_run_rate,
-        required_runs,
-        remaining_balls,
-        projected_score,
-        topBatsman: topBatsman.length > 0 ? topBatsman[0] : {},
-        topBowler: topBowler.length > 0 ? topBowler[0] : {},
-        striker,
-        nonStriker,
-        currentBowler: currentBowler.length > 0 ? currentBowler[0] : {},
-        previousBowler: prevBowler.length > 0 ? prevBowler[0] : {}
+      battingTeam: {
+        id: battingTeam,
+        name: teamMap[battingTeam] || "Unknown"
+      },
+      bowlingTeam: {
+        id: bowlingTeam,
+        name: teamMap[bowlingTeam] || "Unknown"
+      },
+      currentInning,
+      targetRuns,
+      current_run_rate,
+      required_run_rate,
+      required_runs,
+      remaining_balls,
+      projected_score,
+      topBatsman: topBatsman.length > 0 ? topBatsman[0] : {},
+      topBowler: topBowler.length > 0 ? topBowler[0] : {},
+      striker,
+      nonStriker,
+      currentBowler: currentBowler.length > 0 ? currentBowler[0] : {},
+      previousBowler: prevBowler.length > 0 ? prevBowler[0] : {}
     };
 
     return return_data;
-}
+  }
 
 }

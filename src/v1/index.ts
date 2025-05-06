@@ -21,19 +21,18 @@ router.use(checkRequiredDetails);
 const openAPIs: string[] = [
   '/auth/login',
   '/auth/signup',
-  '/match/list',
-  '/match/list/status',
-  "/match/commentary",
-  "/match/scorecard",
-  "/match/highlights",
-  "/match/overs",
-  "/match/live"
+  '/matches/list',
+  '/matches/list/status',
+  "/matches/commentary",
+  "/matches/scorecard",
+  "/matches/highlights",
+  "/matches/overs",
+  "/matches/live"
 ];
 
-async function checkRequiredDetails(req: Request, res: Response, next: NextFunction) {
-  // console.log("Request: ", req.session);
+async function checkRequiredDetails(req: Request | any, res: Response, next: NextFunction) {
   //Allow Open Access APIs
-  if (openAPIs.includes(req.url)) {
+  if (openAPIs.includes(req?._parsedUrl.pathname)) {
     next();
   } else {
     const schema = Joi.object({
@@ -59,7 +58,7 @@ async function checkRequiredDetails(req: Request, res: Response, next: NextFunct
 
 router.use("/auth", auth);
 router.use("/players", players);
-router.use("/match", match);
+router.use("/matches", match);
 router.use("/tournaments", tournaments);
 router.use("/organizers", organizers);
 router.use("/team", team);

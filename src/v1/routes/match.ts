@@ -12,7 +12,7 @@ import {
 const router = express.Router();
 
 router.post("/list", listMatchesValidation, listMatches);
-router.post("/list/status", listLiveMatches);
+router.get("/list/status", listLiveMatches);
 router.post("/live", liveMatchDetails);
 router.post("/commentary", fetchMatchDetailsSchema, fetchMatchCommentary);
 router.post("/highlights", fetchMatchDetailsSchema, fetchMatchHighlights);
