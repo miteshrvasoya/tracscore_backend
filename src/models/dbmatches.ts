@@ -561,4 +561,128 @@ export class dbMatches extends db {
       return null
     }
   }
+
+  /**
+   * Fetches detailed scorecard data for a match, including both teams' batting innings.
+   * Returns batter-wise stats for each team, total runs, balls, 4s, 6s, strike rate, etc.
+   */
+  async fetchScorecard(match_id: number) {
+    const return_data: returnWithData = { ...returnWithDataDefault };
+
+    console.log("Fetching scorecard for match ID:", match_id);
+
+    try {
+      // 1. Fetch match, teams, and status
+      const matchQuery = `
+        SELECT 
+          m.id as match_id,
+          m.status,
+          m.start_time,
+          t1.id as team1_id, t1.full_name as team1_name, t1.short_name as team1_code,
+          t2.id as team2_id, t2.full_name as team2_name, t2.short_name as team2_code
+        FROM matches m
+        JOIN teams t1 ON t1.id = (string_to_array(m.team_ids, ','))[1]::INTEGER
+        JOIN teams t2 ON t2.id = (string_to_array(m.team_ids, ','))[2]::INTEGER
+        WHERE m.id = $1
+      `;
+      console.log("Match Query:", matchQuery);
+      const matchRes = await this.executeQuery(matchQuery, [match_id]);
+      console.log("Match Result:", matchRes);
+
+      if (!matchRes || matchRes.length === 0) {
+        return_data.error = true;
+        return_data.message = "Match not found";
+        return return_data;
+      }
+      const match = matchRes[0];
+
+      // 2. Fetch match_scores for both teams
+      const scoreQuery = `
+        SELECT team_id, CONCAT(runs, '/', wickets) AS score, overs 
+        FROM match_scores 
+        WHERE match_id = $1
+      `;
+      const scores = await this.executeQuery(scoreQuery, [match_id]);
+
+      console.log("Scores Query:", scoreQuery, "Result:", scores);
+
+      const scoreMap: Record<string, { score: string, overs: string }> = {};
+      scores.forEach((row: any) => {
+        scoreMap[row.team_id] = {
+          score: row.score,
+          overs: row.overs
+        };
+      });
+
+      // 3. Fetch batter-wise stats for both teams
+      const battersQuery = `
+        SELECT 
+          ps.team_id,
+          ps.player_id,
+          p.first_name || ' ' || p.last_name AS player_name,
+          ps.runs_scored AS runs,
+          ps.balls_faced AS balls,
+          ps.fours,
+          ps.sixes,
+          ps.strike_rate,
+          ps.dismissal_type AS dismissal
+        FROM player_scorecards ps
+        JOIN players p ON ps.player_id = p.id
+        WHERE ps.match_id = $1
+        ORDER BY ps.team_id, ps.batting_position ASC
+      `;
+      const batters = await this.executeQuery(battersQuery, [match_id]);
+      console.log("Batters Query:", battersQuery, "Result:", batters);
+      // Group by team
+      const team1Innings = batters.filter((b: any) => b.team_id === match.team1_id).map((b: any) => ({
+        playerId: b.player_id,
+        playerName: b.player_name,
+        runs: b.runs,
+        balls: b.balls,
+        fours: b.fours,
+        sixes: b.sixes,
+        strikeRate: b.strike_rate,
+        dismissal: b.dismissal || "not out"
+      }));
+      const team2Innings = batters.filter((b: any) => b.team_id === match.team2_id).map((b: any) => ({
+        playerId: b.player_id,
+        playerName: b.player_name,
+        runs: b.runs,
+        balls: b.balls,
+        fours: b.fours,
+        sixes: b.sixes,
+        strikeRate: b.strike_rate,
+        dismissal: b.dismissal || "not out"
+      }));
+
+      // 4. Compose the response object
+      return_data.error = false;
+      return_data.message = "Scorecard fetched";
+      return_data.data = {
+        status: match.status === "upcoming" ? "Scheduled" : (match.status === "completed" ? "Completed" : "Live"),
+        team1: {
+          id: match.team1_id,
+          name: match.team1_name,
+          code: match.team1_code,
+          score: scoreMap[match.team1_id]?.score || null,
+          overs: scoreMap[match.team1_id]?.overs || null,
+          innings: team1Innings
+        },
+        team2: {
+          id: match.team2_id,
+          name: match.team2_name,
+          code: match.team2_code,
+          score: scoreMap[match.team2_id]?.score || null,
+          overs: scoreMap[match.team2_id]?.overs || null,
+          innings: team2Innings
+        }
+      };
+      return return_data;
+    } catch (err) {
+      return_data.error = true;
+      return_data.message = "Error fetching scorecard";
+      return return_data;
+    }
+  }
+
 }

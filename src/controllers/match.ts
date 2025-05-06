@@ -290,3 +290,17 @@ export const fetchMatchById = async (req: Request, res: Response) => {
   sendResponse(res, result);
   return return_data;
 }
+
+export const fetchScorecard = async (req: Request, res: Response) => {
+
+  console.log("Fetching Scorecard");
+
+  let return_data: returnWithData = { ...returnWithDataDefault };
+  let match_id: number = Number(req.params.matchId);
+
+  let matchesObj = new dbMatches();
+  let result: any = await matchesObj.fetchScorecard(match_id);
+
+  sendResponse(res, result);
+  return return_data;
+}

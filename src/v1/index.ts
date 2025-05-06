@@ -29,6 +29,7 @@ const openAPIRegex: RegExp[] = [
   /^\/matches\/overs$/,
   /^\/matches\/live$/,
   /^\/matches\/[a-zA-Z0-9_-]+$/, // handles /matches/:matchId
+  /^\/matches\/3\/scorecard$/, // handles /matches/3/scorecard
 ];
 
 async function checkRequiredDetails(req: Request | any, res: Response, next: NextFunction) {

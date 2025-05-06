@@ -7,7 +7,8 @@ import {
   listMatchesValidation,
   liveMatchDetails,
   listLiveMatches,
-  fetchMatchById
+  fetchMatchById,
+  fetchScorecard
 } from "../../controllers/match";
 
 const router = express.Router();
@@ -23,10 +24,10 @@ router.post("/add", addTournamentMatchFixtureSchema, addTournamentMatchFixture);
 
 //Routes for the single match
 router.get("/:matchId", fetchMatchById);
+router.get("/:matchId/scorecard", fetchScorecard);
 router.post("/:matchId/commentary", fetchMatchDetailsSchema, fetchMatchCommentary);
 router.post("/:matchId/highlights", fetchMatchDetailsSchema, fetchMatchHighlights);
 router.post("/:matchId/overs", fetchMatchDetailsSchema, fetchMatchOvers);
-router.post("/:matchId/scorecard", fetchMatchDetailsSchema, fetchMatchScorecard);
 
 
 router.post("/ball_by_ball/add", addBallByBallDataSchema, addBallByBallData);
