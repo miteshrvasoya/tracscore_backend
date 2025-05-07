@@ -204,4 +204,35 @@ export class dbBallByBallData extends db {
       throw err;
     }
   };
+
+  // Controller function to fetch and format commentary for frontend
+  async fetchFormattedCommentary(match_id: number) {
+    const result = await this.fetchMatchCommentary(match_id.toString());
+
+    // If no data, return empty array
+    if (!result.data || result.data.length === 0) {
+      return {
+        error: false,
+        message: "No commentary data available",
+        data: [],
+      };
+    }
+
+    // Map backend data to frontend expected structure
+    const formatted = result.data.map((item: any) => ({
+      over: item.over,
+      bowler: item.bowler_name || item.bowler || "",
+      batter: item.batter_name || item.batter || "",
+      text: item.commentary || "",
+      isHighlight: !!(item.four || item.six || item.wicket),
+      ballType: item.extra_type || "Normal",
+      isNew: false, // You can set logic for new items if needed
+    }));
+
+    return {
+      error: false,
+      message: "Commentary fetched successfully",
+      data: formatted,
+    };
+  }
 }

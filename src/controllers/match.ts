@@ -99,8 +99,12 @@ export const fetchMatchCommentary = async (req: Request, res: Response) => {
   //console.log("List Matches Req: ", req.body);
   let return_data: returnWithData = {...returnWithDataDefault};
 
+  let match_id: number = Number(req.params.matchId);
+
+  console.log("Match ID: ", match_id);
+
   let ballByBallDataObj = new dbBallByBallData();
-  let commentaryData: returnWithData = await ballByBallDataObj.fetchMatchCommentary(req.body.match_id);
+  let commentaryData: returnWithData = await ballByBallDataObj.fetchFormattedCommentary(match_id);
 
   if (commentaryData.error) {
     sendResponse(res, return_data);

@@ -16,7 +16,7 @@ const router = express.Router();
 router.post("/list", listMatchesValidation, listMatches);
 router.get("/list/status", listLiveMatches);
 router.post("/live", liveMatchDetails);
-router.post("/commentary", fetchMatchDetailsSchema, fetchMatchCommentary);
+// router.post("/commentary", fetchMatchDetailsSchema, fetchMatchCommentary);
 router.post("/highlights", fetchMatchDetailsSchema, fetchMatchHighlights);
 router.post("/overs", fetchMatchDetailsSchema, fetchMatchOvers);
 router.post("/scorecard", fetchMatchDetailsSchema, fetchMatchScorecard);
@@ -25,9 +25,9 @@ router.post("/add", addTournamentMatchFixtureSchema, addTournamentMatchFixture);
 //Routes for the single match
 router.get("/:matchId", fetchMatchById);
 router.get("/:matchId/scorecard", fetchScorecard);
-router.post("/:matchId/commentary", fetchMatchDetailsSchema, fetchMatchCommentary);
-router.post("/:matchId/highlights", fetchMatchDetailsSchema, fetchMatchHighlights);
-router.post("/:matchId/overs", fetchMatchDetailsSchema, fetchMatchOvers);
+router.get("/:matchId/commentary", fetchMatchCommentary);
+router.get("/:matchId/highlights", fetchMatchHighlights);
+router.get("/:matchId/overs", fetchMatchOvers);
 
 
 router.post("/ball_by_ball/add", addBallByBallDataSchema, addBallByBallData);
