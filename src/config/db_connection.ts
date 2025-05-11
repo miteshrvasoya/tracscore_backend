@@ -1,7 +1,8 @@
 import { Pool, PoolClient } from 'pg';
 
 const pool = new Pool({
-  user: 'mitesh',
+  // user: 'mitesh',
+  user: 'postgres',
   host: 'localhost',
   database: 'tracScore',
   password: 'admin',

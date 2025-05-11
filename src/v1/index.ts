@@ -33,6 +33,8 @@ const openAPIRegex: RegExp[] = [
   /^\/matches\/[a-zA-Z0-9_-]+\/commentary$/, // handles /matches/:matchId/commentary
   /^\/matches\/[a-zA-Z0-9_-]+\/highlights$/, // handles /matches/:matchId/highlights
   /^\/matches\/[a-zA-Z0-9_-]+\/overs$/, // handles /matches/:matchId/overs
+  /^\/matches\/[a-zA-Z0-9_-]+\/partnerships$/, // handles /matches/:matchId/partnerships
+  /^\/matches\/[a-zA-Z0-9_-]+\/wagonwheel$/, // handles /matches/:matchId/wagonwheel
 ];
 
 async function checkRequiredDetails(req: Request | any, res: Response, next: NextFunction) {

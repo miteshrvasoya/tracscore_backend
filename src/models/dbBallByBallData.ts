@@ -1,11 +1,11 @@
-import {db} from "./db";
-import {returnWithData, returnWithDataDefault} from "../utils/custom_types";
-import {groupBy as lodash_groupBy, map as lodash_map, findIndex as lodash_findIndex} from "lodash";
-import {addToStream, getKey, readFromStream, setKey} from "./redis";
-import {getRedisClient} from "../config/redis_connection";
-import {io} from "../config/socket_connection";
-import {geminiLibrary} from "../utils/geminiLibrary";
-import {dbPlayers} from "./dbplayers";
+import { db } from "./db";
+import { returnWithData, returnWithDataDefault } from "../utils/custom_types";
+import { groupBy as lodash_groupBy, map as lodash_map, findIndex as lodash_findIndex } from "lodash";
+import { addToStream, getKey, readFromStream, setKey } from "./redis";
+import { getRedisClient } from "../config/redis_connection";
+import { io } from "../config/socket_connection";
+import { geminiLibrary } from "../utils/geminiLibrary";
+import { dbPlayers } from "./dbplayers";
 
 export class dbBallByBallData extends db {
   // Stream key prefix
@@ -17,7 +17,7 @@ export class dbBallByBallData extends db {
   }
 
   async fetchMatchCommentary(match_id: string) {
-    let return_data: returnWithData = {...returnWithDataDefault};
+    let return_data: returnWithData = { ...returnWithDataDefault };
 
     this.where = ` match_id = ${match_id}`;
     this.orderBy = " id DESC";
@@ -30,6 +30,35 @@ export class dbBallByBallData extends db {
       return return_data;
     }
 
+    // Collect unique player IDs for batch fetching
+    const playerIds = new Set<number>();
+    commentaryData.forEach((item: any) => {
+      if (item.batter_id) playerIds.add(Number(item.batter_id));
+      if (item.nonstriker_id) playerIds.add(Number(item.nonstriker_id));
+      if (item.bowler_id) playerIds.add(Number(item.bowler_id));
+      if (item.fielder_id) playerIds.add(Number(item.fielder_id));
+    });
+
+    let playersObj = new dbPlayers();
+    playersObj.where = ` id IN (${Array.from(playerIds).join(",")})`;
+    let fields = " id as player_id, CONCAT(first_name, ' ', last_name) as player_name ";
+    let players_data = await playersObj.selectAllPlayers(fields);
+
+    // Create a map for quick lookup
+    const playerMap: Record<number, string> = {};
+    players_data.forEach((p: any) => {
+      playerMap[p.player_id] = p.player_name;
+    });
+
+    // Attach player names to commentary data
+    commentaryData = commentaryData.map((item: any) => ({
+      ...item,
+      batter_name: playerMap[item.batter_id] || "",
+      nonstriker_name: playerMap[item.nonstriker_id] || "",
+      bowler_name: playerMap[item.bowler_id] || "",
+      fielder_name: item.fielder_id ? (playerMap[item.fielder_id] || "") : "",
+    }));
+
     return_data.error = false;
     return_data.message = "Commentary Fetched";
     return_data.data = commentaryData;
@@ -37,7 +66,7 @@ export class dbBallByBallData extends db {
   }
 
   async fetchMatchHighlights(match_id: number) {
-    let return_data: returnWithData = {...returnWithDataDefault};
+    let return_data: returnWithData = { ...returnWithDataDefault };
 
     this.where = ` match_id = ${match_id} AND (extra_type <> 'No Extra' OR  four = true OR six = true)`;
     this.orderBy = " id DESC";
@@ -58,7 +87,7 @@ export class dbBallByBallData extends db {
 
   async fetchMatchOvers(match_id: number) {
     console.log("Fetch Match Overs");
-    let return_data: returnWithData = {...returnWithDataDefault};
+    let return_data: returnWithData = { ...returnWithDataDefault };
 
     this.where = ` match_id = ${match_id}`;
     this.orderBy = " id DESC";
@@ -107,7 +136,7 @@ export class dbBallByBallData extends db {
       six: ball_data.six.toString(),
     };
 
-    let batter_id : number = ball_data.batter_id;
+    let batter_id: number = ball_data.batter_id;
     let nonstriker_id: number = ball_data.nonstriker_id;
     let bowler_id: number = ball_data.bowler_id;
     let fielder_id: number = ball_data.fielder_id;
@@ -119,10 +148,10 @@ export class dbBallByBallData extends db {
     let fields: string = " id as player_id, CONCAT(first_name, ' ', last_name) as player_name ";
     let players_data = await playersObj.selectAllPlayers(fields);
 
-    let batter_id_index: number = lodash_findIndex(players_data, {player_id: batter_id});
-    let nonstriker_id_index: number = lodash_findIndex(players_data, {player_id: nonstriker_id});
-    let bowler_id_index: number = lodash_findIndex(players_data, {player_id: bowler_id});
-    let fielder_id_index: number = lodash_findIndex(players_data, {player_id: fielder_id});
+    let batter_id_index: number = lodash_findIndex(players_data, { player_id: batter_id });
+    let nonstriker_id_index: number = lodash_findIndex(players_data, { player_id: nonstriker_id });
+    let bowler_id_index: number = lodash_findIndex(players_data, { player_id: bowler_id });
+    let fielder_id_index: number = lodash_findIndex(players_data, { player_id: fielder_id });
 
     new_data = {
       ...new_data,
@@ -159,7 +188,7 @@ export class dbBallByBallData extends db {
 
     new_data = {
       ...new_data,
-      commentary : commentary
+      commentary: commentary
     }
 
     // console.log("Match ID:", match_id);
@@ -167,13 +196,13 @@ export class dbBallByBallData extends db {
     //Send updated date
     io.to(String(match_id)).emit('scoreUpdate', new_data);
 
-    if(ball_data.ball_number == 6 && ball_data.is_over_completed) await this.flushStreamToDB(match_id);
+    if (ball_data.ball_number == 6 && ball_data.is_over_completed) await this.flushStreamToDB(match_id);
 
     return true;
   }
 
   // Function to flush Redis Stream to DB at the end of an over
-  async flushStreamToDB (match_id: number) {
+  async flushStreamToDB(match_id: number) {
     const streamKey = `${this.stream_prefix}${match_id}`;
     try {
       // Read all entries from the stream
@@ -187,7 +216,7 @@ export class dbBallByBallData extends db {
 
       let formattedRedisData = lodash_map(redisData.messages, (data) => {
         console.log("Data :", data);
-        return {...data.message, match_id: redisData?.name.split(":")[2]}
+        return { ...data.message, match_id: redisData?.name.split(":")[2] }
       });
 
       console.log("formattedRedisData: ", formattedRedisData);
@@ -209,30 +238,53 @@ export class dbBallByBallData extends db {
   async fetchFormattedCommentary(match_id: number) {
     const result = await this.fetchMatchCommentary(match_id.toString());
 
-    // If no data, return empty array
+    // If no data, return empty commentary and default status
     if (!result.data || result.data.length === 0) {
       return {
         error: false,
         message: "No commentary data available",
-        data: [],
+        commentary: [],
+        match_status: "No Data",
       };
-    }
+    };
 
     // Map backend data to frontend expected structure
-    const formatted = result.data.map((item: any) => ({
-      over: item.over,
+    const formatted = result.data.map((item: any) => {
+      // Determine ballType
+      let ballType = "Normal";
+      if (item.wicket) {
+      ballType = "Wicket";
+      } else if (item.extra_type && item.extra_type !== "No Extra") {
+      ballType = item.extra_type;
+      }
+
+      return {
+      over: item.over + "." + item.ball_number,
       bowler: item.bowler_name || item.bowler || "",
       batter: item.batter_name || item.batter || "",
+      fielder: item.fielder_name || item.fielder || "",
+      non_striker: item.nonstriker_name || item.nonstriker || "",
       text: item.commentary || "",
       isHighlight: !!(item.four || item.six || item.wicket),
-      ballType: item.extra_type || "Normal",
-      isNew: false, // You can set logic for new items if needed
-    }));
+      ballType,
+      is_wicket: item.wicket || false,
+      wicket_type: item.wicket_type || "no_wicket",
+      is_four: item.four || false,
+      is_six: item.six || false,
+      isNew: false,
+      };
+    });
+
+    // You can customize match_status logic as needed
+    const match_status = result.data[0]?.match_status || "In Progress";
 
     return {
       error: false,
       message: "Commentary fetched successfully",
-      data: formatted,
+      data: {
+        commentary: formatted,
+        match_status,
+      }
     };
   }
 }

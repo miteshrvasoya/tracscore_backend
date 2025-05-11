@@ -27,8 +27,6 @@ export const fetchTeamsListSchema = async (req: Request, res: Response, next: Ne
 }
 
 export const fetchTeamsList = async (req: Request, res: Response) => {
-  console.log("---- Fetching Organizer's Teams List ----");
-
   let teamsObj = new dbTeams();
   let teamsList = await teamsObj.fetchOrganizersTeams(req.body.organizer_id);
 
@@ -60,8 +58,6 @@ export const fetchOrganizersTournamentsListSchema = async (req: Request, res: Re
 }
 
 export const fetchOrganizersTournamentsList = async (req: Request, res: Response) => {
-  console.log("---- Fetching Organizer's Tournaments List ----");
-
   let tournamentsObj = new dbTournaments();
   let tournaments_list = await tournamentsObj.fetchOrganizersTournaments(req.body.organizer_id);
 

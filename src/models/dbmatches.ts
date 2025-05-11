@@ -43,11 +43,11 @@ export class dbMatches extends db {
     let teams_data: any[] = await teamsObj.fetchTeamsList(team_ids);
 
     let match_ids: number[] = [...new Set(match_details.map((match) => match.match_id))];
-    console.log('match_ids: ', match_ids);
+    //console.log('match_ids: ', match_ids);
 
     let match_scoresObj = new dbMatchScores();
     let match_scores_details = await match_scoresObj.fetchMatchScores(match_ids);
-    console.log('match_scores_details: ', match_scores_details);
+    //console.log('match_scores_details: ', match_scores_details);
     let group_by_match_score_details = lodash_groupBy(match_scores_details, "match_id");
 
     let series_ids: number[] = [...new Set(match_details.map(match => match.tournament_id))];
@@ -127,7 +127,7 @@ export class dbMatches extends db {
       return return_data;
     }
 
-    console.log(`Fetching ${status} matches`);
+    //console.log(`Fetching ${status} matches`);
 
     this.where += ` status = '${status_lower}'`;
     this.orderBy = " matches.start_time ASC";
@@ -255,7 +255,7 @@ export class dbMatches extends db {
       };
     }));
 
-    console.log(`${status} Match Data in Final Format:`, match_data);
+    //console.log(`${status} Match Data in Final Format:`, match_data);
 
     return_data.error = false;
     return_data.data = match_data;
@@ -315,10 +315,10 @@ export class dbMatches extends db {
 
   //Add Ball By Ball
   async addBallByBallDataRedis(organizer_id: number, tournament_id: number, match_id: number, ball_data: any) {
-    console.log("ball_data : ", ball_data);
-    console.log("Organizer ID:", organizer_id);
-    console.log("tournament_id:", tournament_id);
-    console.log("match_id:", match_id);
+    //console.log("ball_data : ", ball_data);
+    //console.log("Organizer ID:", organizer_id);
+    //console.log("tournament_id:", tournament_id);
+    //console.log("match_id:", match_id);
 
     const ballByBallDataObj: any = new dbBallByBallData();
     let addData: any = await ballByBallDataObj.addBallByBallData(match_id, organizer_id, tournament_id, ball_data);
@@ -328,7 +328,7 @@ export class dbMatches extends db {
   }
 
   async liveMatchDetails(match_id: number) {
-    console.log('match_id: ', match_id);
+    //console.log('match_id: ', match_id);
     let return_data: returnWithData = { ...returnWithDataDefault };
 
     // Fetch match details
@@ -337,7 +337,7 @@ export class dbMatches extends db {
         FROM matches 
         WHERE id = ${match_id};
     `;
-    console.log("Match Details Query:", matchDetailsQuery);
+    //console.log("Match Details Query:", matchDetailsQuery);
     const matchDetails = await this.executeQuery(matchDetailsQuery);
 
     // Fetch match scores
@@ -348,7 +348,7 @@ export class dbMatches extends db {
         ORDER BY inning_no DESC 
         LIMIT 2;
     `;
-    console.log("Match Scores Query:", matchScoresQuery);
+    //console.log("Match Scores Query:", matchScoresQuery);
     const matchScores = await this.executeQuery(matchScoresQuery);
 
     // Identify batting and bowling teams
@@ -371,7 +371,7 @@ export class dbMatches extends db {
         SELECT id, full_name FROM teams 
         WHERE id IN (${battingTeam || -1}, ${bowlingTeam || -1}, ${matchDetails[0]?.toss_winner_team_id || -1});
     `;
-    console.log("Teams Query:", teamsQuery);
+    //console.log("Teams Query:", teamsQuery);
     const teams = await this.executeQuery(teamsQuery);
 
     // Create a mapping of team_id to team_name
@@ -405,7 +405,7 @@ export class dbMatches extends db {
         ORDER BY runs DESC 
         LIMIT 1;
     `;
-    console.log("Top Batsman Query:", topBatsmanQuery);
+    //console.log("Top Batsman Query:", topBatsmanQuery);
     const topBatsman = await this.executeQuery(topBatsmanQuery);
 
     // Fetch top bowler
@@ -418,7 +418,7 @@ export class dbMatches extends db {
         ORDER BY wickets DESC 
         LIMIT 1;
     `;
-    console.log("Top Bowler Query:", topBowlerQuery);
+    //console.log("Top Bowler Query:", topBowlerQuery);
     const topBowler = await this.executeQuery(topBowlerQuery);
 
     // Fetch striker and non-striker
@@ -430,7 +430,7 @@ export class dbMatches extends db {
         ORDER BY ms.batting_position ASC
         LIMIT 2;
     `;
-    console.log("Batters Query:", battersQuery);
+    //console.log("Batters Query:", battersQuery);
     const batters = await this.executeQuery(battersQuery);
     const striker = batters.length > 0 ? batters[0] : {};
     const nonStriker = batters.length > 1 ? batters[1] : {};
@@ -444,7 +444,7 @@ export class dbMatches extends db {
         ORDER BY ms.overs_bowled DESC 
         LIMIT 1;
     `;
-    console.log("Current Bowler Query:", bowlerQuery);
+    //console.log("Current Bowler Query:", bowlerQuery);
     const currentBowler = await this.executeQuery(bowlerQuery);
 
     // Fetch previous bowler
@@ -456,7 +456,7 @@ export class dbMatches extends db {
         ORDER BY ms.overs_bowled DESC 
         OFFSET 1 LIMIT 1;
     `;
-    console.log("Previous Bowler Query:", prevBowlerQuery);
+    //console.log("Previous Bowler Query:", prevBowlerQuery);
     const prevBowler = await this.executeQuery(prevBowlerQuery);
 
     return_data.error = false;
@@ -557,7 +557,7 @@ export class dbMatches extends db {
         }
       }
     } catch (error) {
-      console.error("Error fetching match header data:", error)
+      //console.error("Error fetching match header data:", error)
       return null
     }
   }
@@ -569,7 +569,7 @@ export class dbMatches extends db {
   async fetchScorecard(match_id: number) {
     const return_data: returnWithData = { ...returnWithDataDefault };
 
-    console.log("Fetching scorecard for match ID:", match_id);
+    //console.log("Fetching scorecard for match ID:", match_id);
 
     try {
       // 1. Fetch match, teams, and status
@@ -585,9 +585,9 @@ export class dbMatches extends db {
         JOIN teams t2 ON t2.id = (string_to_array(m.team_ids, ','))[2]::INTEGER
         WHERE m.id = $1
       `;
-      console.log("Match Query:", matchQuery);
+      //console.log("Match Query:", matchQuery);
       const matchRes = await this.executeQuery(matchQuery, [match_id]);
-      console.log("Match Result:", matchRes);
+      //console.log("Match Result:", matchRes);
 
       if (!matchRes || matchRes.length === 0) {
         return_data.error = true;
@@ -604,7 +604,7 @@ export class dbMatches extends db {
       `;
       const scores = await this.executeQuery(scoreQuery, [match_id]);
 
-      console.log("Scores Query:", scoreQuery, "Result:", scores);
+      //console.log("Scores Query:", scoreQuery, "Result:", scores);
 
       const scoreMap: Record<string, { score: string, overs: string }> = {};
       scores.forEach((row: any) => {
@@ -632,7 +632,7 @@ export class dbMatches extends db {
         ORDER BY ps.team_id, ps.batting_position ASC
       `;
       const batters = await this.executeQuery(battersQuery, [match_id]);
-      console.log("Batters Query:", battersQuery, "Result:", batters);
+      //console.log("Batters Query:", battersQuery, "Result:", batters);
       // Group by team
       const team1Innings = batters.filter((b: any) => b.team_id === match.team1_id).map((b: any) => ({
         playerId: b.player_id,
@@ -684,5 +684,88 @@ export class dbMatches extends db {
       return return_data;
     }
   }
+  /**
+   * Fetches partnerships for a given match along with team details.
+   * Returns an object with team IDs as keys and an array of partnerships as values, including team details.
+   */
+  async fetchPartnerships(match_id: number) {
+    const return_data: returnWithData = { ...returnWithDataDefault };
 
+    try {
+      // Fetch partnerships data
+      const partnershipsQuery = `
+      SELECT 
+        p.team_id,
+        CONCAT(p1.first_name, ' ', p1.last_name) AS batter1_name,
+        CONCAT(p2.first_name, ' ', p2.last_name) AS batter2_name,
+        p.runs_scored AS runs,
+        p.balls_faced AS balls,
+        p.start_over,
+        p.end_over
+      FROM partnerships p
+      JOIN players p1 ON p.batter1_id = p1.id
+      JOIN players p2 ON p.batter2_id = p2.id
+      WHERE p.match_id = $1
+      ORDER BY p.team_id, p.innings_number, p.partnership_number;
+    `;
+
+      const partnerships = await this.executeQuery(partnershipsQuery, [match_id]);
+
+      // Fetch team details
+      const teamsQuery = `
+      SELECT 
+        t.id AS team_id,
+        t.full_name AS team_name,
+        t.short_name AS team_code,
+        t.logo_url AS team_logo
+      FROM teams t
+      WHERE t.id IN (
+        SELECT DISTINCT team_id FROM partnerships WHERE match_id = $1
+      );
+    `;
+
+      const teams = await this.executeQuery(teamsQuery, [match_id]);
+
+      // Map team details by team_id
+      const teamDetailsMap = teams.reduce((acc: any, team: any) => {
+        acc[team.team_id] = {
+          id: team.team_id,
+          name: team.team_name,
+          code: team.team_code,
+          logo: team.team_logo,
+        };
+        return acc;
+      }, {});
+
+      // Group partnerships by team and include team details
+      const partnershipsByTeam = partnerships.reduce((acc: any, row: any) => {
+        if (!acc[row.team_id]) {
+          acc[row.team_id] = {
+            teamDetails: teamDetailsMap[row.team_id] || {},
+            partnerships: [],
+          };
+        }
+
+        acc[row.team_id].partnerships.push({
+          players: [row.batter1_name, row.batter2_name],
+          runs: row.runs,
+          balls: row.balls,
+          runRate: row.balls > 0 ? row.runs / (row.balls / 6) : 0,
+          startOver: row.start_over,
+          endOver: row.end_over,
+        });
+        return acc;
+      }, {});
+
+      return_data.error = false;
+      return_data.message = "Partnerships and team details fetched successfully";
+      return_data.data = partnershipsByTeam;
+    } catch (error) {
+      console.log('error: ', error);
+      return_data.error = true;
+      return_data.message = "Error fetching partnerships and team details";
+    }
+
+    return return_data;
+  }
 }

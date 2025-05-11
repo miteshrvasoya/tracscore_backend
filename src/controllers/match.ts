@@ -53,15 +53,11 @@ export const listLiveMatches = async (req: Request, res: Response) => {
 
   const status = req.query.status as string;
 
-  console.log("List Live Matches Req: ", status);
-
   let matchesObj = new dbMatches();
   let matchesList: returnWithData = await matchesObj.listMatchesByStatus(status);
 
-  console.log("Matches List: ", matchesList);
 
   if (matchesList.error) {
-    console.log("Error in fetching matches: ", matchesList.message);
     return_data = { ...matchesList};
     sendResponse(res, return_data);
     return false;
@@ -100,8 +96,6 @@ export const fetchMatchCommentary = async (req: Request, res: Response) => {
   let return_data: returnWithData = {...returnWithDataDefault};
 
   let match_id: number = Number(req.params.matchId);
-
-  console.log("Match ID: ", match_id);
 
   let ballByBallDataObj = new dbBallByBallData();
   let commentaryData: returnWithData = await ballByBallDataObj.fetchFormattedCommentary(match_id);
@@ -308,3 +302,24 @@ export const fetchScorecard = async (req: Request, res: Response) => {
   sendResponse(res, result);
   return return_data;
 }
+
+export const fetchPartnerships = async (req: Request, res: Response) => {
+  let return_data: returnWithData = { ...returnWithDataDefault };
+
+  let match_id: number = Number(req.params.matchId);
+
+  console.log("Fetching Partnerships for Match ID: ", match_id);
+
+  if (!match_id) {
+    return_data.error = true;
+    return_data.message = "Match ID is required";
+    sendResponse(res, return_data);
+    return;
+  }
+
+  let matchesObj = new dbMatches();
+  let result: any = await matchesObj.fetchPartnerships(match_id);
+
+  sendResponse(res, result);
+  return return_data;
+};
