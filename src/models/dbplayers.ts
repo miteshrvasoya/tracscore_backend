@@ -13,9 +13,7 @@ export class dbPlayers extends db {
     this.where = " email = '" + email + "'";
     this.join = " LEFT JOIN organizations o ON o.created_by = players.id"
     this.rpp = 1;
-    let result: any[] = await this.select(" players.id as player_id, players.*, o.id as organizer_id ");
-
-    console.log("result : ", result);
+    let result: any = await this.select(" players.id as player_id, players.*, o.id as organizer_id, 'admin' AS role  ");
 
     if (result.length == 0 || !result[0].password) {
       return_data.message = "Invalid Email or Password";
