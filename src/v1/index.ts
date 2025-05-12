@@ -23,6 +23,7 @@ const openAPIRegex: RegExp[] = [
   /^\/auth\/signup$/,
   /^\/matches\/list$/,
   /^\/matches\/list\/status$/,
+  /^\/tournaments\/list\/status$/,
   /^\/matches\/commentary$/,
   /^\/matches\/scorecard$/,
   /^\/matches\/highlights$/,

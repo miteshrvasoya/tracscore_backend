@@ -108,4 +108,46 @@ export class dbTournaments extends db {
     return_data.data = result;
     return return_data;
   }
+
+  async fetchTournamentsByStatus(status: string) {
+    let return_data: returnWithData = { ...returnWithDataDefault };
+
+    this.where = `tournaments.status = '${status}'`;
+    this.join = `
+      LEFT JOIN organizations o ON o.id = tournaments.organization_id
+      LEFT JOIN (
+        SELECT tournament_id, COUNT(*) as matches, 
+               COALESCE(SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END), 0) as matchesCompleted
+        FROM matches
+        GROUP BY tournament_id
+      ) m ON m.tournament_id = tournaments.id
+    `;
+    this.orderBy = "tournaments.start_date ASC";
+
+    let result = await this.select(`
+      tournaments.id as id, 
+      tournaments.title as name, 
+      tournaments.type, 
+      tournaments.start_date as startDate, 
+      tournaments.end_date as endDate, 
+      tournaments.location, 
+      tournaments.total_teams as teams, 
+      tournaments.status, 
+      m.matches, 
+      m.matchesCompleted, 
+      o.organization_name as organizer_name
+    `);
+
+    console.log('result: ', result);
+    if (!result || result.length === 0) {
+      return_data.error = false;
+      return_data.message = "No tournaments found for the given status";
+      return return_data;
+    }
+
+    return_data.error = false;
+    return_data.message = "Tournaments fetched successfully";
+    return_data.data = result;
+    return return_data;
+  }
 }

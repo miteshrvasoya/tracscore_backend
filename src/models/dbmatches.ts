@@ -234,14 +234,14 @@ export class dbMatches extends db {
       return {
         id: match.match_id,
         team1: {
-          name: team1.name || "Team A",
-          code: team1.short_code || "A",
+          name: team1.full_name || "Team A",
+          code: team1.short_name || "A",
           score: formatScore(team1_score),
           overs: formatOvers(team1_score),
         },
         team2: {
-          name: team2.name || "Team B",
-          code: team2.short_code || "B",
+          name: team2.full_name || "Team B",
+          code: team2.short_name || "B",
           score: formatScore(team2_score),
           overs: formatOvers(team2_score),
         },

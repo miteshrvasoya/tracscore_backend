@@ -73,3 +73,27 @@ export const fetchTournamentTeams = async (req: Request, res: Response) => {
   return_data.message = "Tournament Teams Fetched Successfully";
   sendResponse(res, return_data);
 }
+
+export const listTournaments = async (req: Request, res: Response) => {
+  let return_data: responseWithData = {...returnWithDataDefault};
+
+  const status:any = req.query.status;
+  console.log('req.params: ', req.query);
+
+  if (!status) {
+    return_data.error = true;
+    return_data.message = "Status parameter is required";
+    sendResponse(res, return_data);
+    return;
+  }
+
+  let tournamentObj = new dbTournaments();
+  let tournamentsList: any = await tournamentObj.fetchTournamentsByStatus(status);
+
+  console.log("Tournaments List: ", tournamentsList);
+
+  return_data.error = false;
+  return_data.data = tournamentsList.data;
+  return_data.message = "Tournaments Fetched Successfully";
+  sendResponse(res, return_data);
+};
