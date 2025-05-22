@@ -8,14 +8,52 @@ import {dbTournaments} from "../models/dbtournaments";
 import {dbTournamentTeams} from "../models/dbtournamentteams";
 
 export const addTournamentSchema = async (req: Request, res: Response, next: NextFunction) => {
+  const teamSchema = Joi.object({
+    id: Joi.string().trim().required(),
+    name: Joi.string().trim().required(),
+    code: Joi.string().trim().required()
+  });
+
+  const matchSchema = Joi.object({
+    id: Joi.string().trim().required(),
+    team1: teamSchema.required(),
+    team2: teamSchema.required(),
+    date: Joi.string().trim().required(),
+    time: Joi.string().trim().required(),
+    venue: Joi.object({
+      id: Joi.string().trim().required(),
+      name: Joi.string().trim().required(),
+      location: Joi.string().trim().required()
+    }).required(),
+    stage: Joi.string().trim().required()
+  });
 
   const schema = Joi.object({
-    tournament_title : Joi.string().trim().required(),
+    name: Joi.string().trim().required(),
+    type: Joi.string().trim().required(),
     start_date: Joi.string().trim().required(),
     end_date: Joi.string().trim().required(),
-    location: Joi.string().trim().default("").allow(""),
-    win_points: Joi.number().integer().min(1).required(),
-    super_over_on_tie: Joi.boolean().default(false)
+    location: Joi.string().trim().allow("").default(""),
+    description: Joi.string().allow("").default(""),
+    format: Joi.string().trim().required(),
+    points_for_win: Joi.alternatives().try(Joi.number().integer(), Joi.string().pattern(/^\d+$/)).required(),
+    points_for_draw: Joi.alternatives().try(Joi.number().integer(), Joi.string().pattern(/^\d+$/)).required(),
+    points_for_loss: Joi.alternatives().try(Joi.number().integer(), Joi.string().pattern(/^\d+$/)).required(),
+    points_for_no_result: Joi.alternatives().try(Joi.number().integer(), Joi.string().pattern(/^\d+$/)).required(),
+    teams: Joi.array().items(teamSchema).min(2).required(),
+    matches: Joi.array().items(matchSchema).min(1).required(),
+    rules: Joi.string().allow("").default(""),
+    prizes: Joi.string().allow("").default(""),
+    max_teams: Joi.alternatives().try(Joi.number().integer(), Joi.string().pattern(/^\d+$/)).required(),
+    registration_open: Joi.boolean().required(),
+    public_registration: Joi.boolean().required(),
+    require_approval: Joi.boolean().required(),
+    matches_per_day: Joi.alternatives().try(Joi.number().integer(), Joi.string().pattern(/^\d+$/)).required(),
+    rest_days: Joi.alternatives().try(Joi.number().integer(), Joi.string().pattern(/^\d+$/)).required(),
+    status: Joi.string().trim().required(),
+    organizer_name: Joi.string().allow("").default(""),
+    user_id: Joi.string().allow("").default(""),
+    other_data: Joi.any().allow(null)
   }).unknown(true);
 
   const {error} = schemaValidation(schema, req.body);

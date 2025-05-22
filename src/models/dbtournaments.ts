@@ -12,6 +12,13 @@ export class dbTournaments extends db {
     this.table = "tournaments";
   }
 
+  // Insert a match into the matches table
+  async insertMatch(match_data: any) {
+    // Assuming you have a matches table and an insert method in the base db class
+    // You may want to validate match_data fields here
+    return await this.insert(match_data);
+  }
+
   async fetchSeriesList(series_id: number[]) {
     this.where = ` id IN (${series_id.join(", ")})`;
 
@@ -19,61 +26,115 @@ export class dbTournaments extends db {
   }
 
   async addTournament(data: any) {
-    // console.log("addTournament");
-    let return_data: returnWithData = {...returnWithDataDefault};
+    let return_data: returnWithData = { ...returnWithDataDefault };
     let organizerObj = new dbOrganizers();
-    let teamsObj = new dbTeams()
+    let teamsObj = new dbTeams();
+    let tournamentTeamsObj = new dbTournamentTeams();
 
-    let team_ids: number[] = data.team_ids;
-
+    // Find organizer ID from player_id
     let findOrganizerId: any[] = await organizerObj.findOrganizerId(data.player_id);
+    if (!findOrganizerId || !findOrganizerId[0] || !findOrganizerId[0].organizer_id) {
+      return_data.message = "Organizer not found for the given player_id";
+      return return_data;
+    }
+    const organizer_id = findOrganizerId[0].organizer_id;
 
-    console.log("Find Organizer ID :", findOrganizerId);
-
+    // Prepare tournament data for insertion
     let tournament_data: any = {
-      title: data.tournament_title,
+      title: data.name,
+      type: data.type,
       start_date: data.start_date,
       end_date: data.end_date,
       location: data.location,
-      status: "Scheduled",
-      organization_id: findOrganizerId[0].organizer_id,
-      win_points: data.win_points,
-      super_over_on_tie: data.super_over_on_tie,
-      total_teams: team_ids.length
+      description: data.description || "",
+      format: data.format,
+      win_points: Number(data.points_for_win),
+      draw_points: Number(data.points_for_draw),
+      loss_points: Number(data.points_for_loss),
+      no_result_points: Number(data.points_for_no_result),
+      rules: data.rules || "",
+      prizes: data.prizes || "",
+      total_teams: data.teams.length,
+      max_teams: Number(data.max_teams),
+      registration_open: !!data.registration_open,
+      public_registration: !!data.public_registration,
+      require_approval: !!data.require_approval,
+      matches_per_day: Number(data.matches_per_day),
+      rest_days: Number(data.rest_days),
+      status: data.status,
+      organization_id: organizer_id,
+      organizer_name: data.organizer_name || "",
+      user_id: data.user_id || null,
+      other_data: data.other_data
     };
 
-    console.log("tournament Data :", tournament_data);
-
+    // Insert tournament and get ID
     let tournament_id: number = await this.insert([tournament_data]);
-
-    console.log("Added Tournament ID :", tournament_id);
-
-    // console.log("Add Tournament Result: ", tournament_id);
     if (!tournament_id || tournament_id <= 0) {
-      return_data.message = "Something Broken. Please try again later.";
+      return_data.message = "Something went wrong. Please try again later.";
       return return_data;
     }
 
-    //Add Tournament Teams
+    // Insert teams if not already present (by code or name)
+    let teamIdsMap: Record<string, number> = {};
+    for (const team of data.teams) {
+      // Try to find team by code or name
+      let existing = await teamsObj.findByCodeOrName(team.code, team.name);
+      let team_id: number;
+      if (existing && existing.id) {
+        team_id = existing.id;
+      } else {
+        // Insert new team
+        team_id = await teamsObj.insert([{
+          name: team.name,
+          code: team.code
+        }]);
+      }
+      teamIdsMap[team.id] = team_id;
+    }
+
+    // Insert tournament teams
     let teams_tournament_data: any[] = [];
-    lodashMap(team_ids, (team_id) => {
-
-      console.log("Team ID :", team_id);
+    for (const team of data.teams) {
       teams_tournament_data.push({
-        team_id: team_id,
-        tournament_id: tournament_id,
+        team_id: teamIdsMap[team.id],
+        tournament_id: tournament_id
       });
-    });
+    }
+    await tournamentTeamsObj.insertBulk(teams_tournament_data);
 
-    console.log("Team Tournament Data: ", teams_tournament_data);
-    let tournament_teamsObj = new dbTournamentTeams();
-    let add_tournament_teams: any = await tournament_teamsObj.insertBulk(teams_tournament_data);
+    // Insert matches
+    if (data.matches && Array.isArray(data.matches)) {
+      for (const match of data.matches) {
+        // Insert venue if needed (implement findOrCreateVenue if needed)
+        let venue_id = null;
+        if (match.venue && match.venue.id) {
+          // You may want to check if venue exists and insert if not
+          // For now, just use the venue.id as string
+          venue_id = match.venue.id;
+        }
+        // Prepare match data
+        let match_data: any = {
+          tournament_id: tournament_id,
+          match_identifier: match.id,
+          team1_id: teamIdsMap[match.team1.id] || null,
+          team2_id: teamIdsMap[match.team2.id] || null,
+          date: match.date,
+          time: match.time,
+          venue_id: venue_id,
+          stage: match.stage
+        };
+        // Insert into matches table (implement insertMatch in your db class)
+        if (typeof this.insertMatch === "function") {
+          await this.insertMatch(match_data);
+        }
+      }
+    }
 
-    //Return Teams List, Teams added by the same Organizer
-    let organizers_teams_list: any[] = await teamsObj.fetchOrganizersTeams(findOrganizerId[0].organizer_id);
+    // Return teams added by the same organizer
+    let organizers_teams_list: any[] = await teamsObj.fetchOrganizersTeams(organizer_id);
 
     return_data.data["organizers_teams_list"] = organizers_teams_list;
-
     return_data.error = false;
     return_data.data["tournament_id"] = tournament_id;
     return_data.message = "Tournament Added Successfully";

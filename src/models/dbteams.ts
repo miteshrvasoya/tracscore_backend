@@ -29,4 +29,11 @@ export class dbTeams extends db {
 
     return await this.insert([data]);
   }
+
+  // Find a team by code or name
+  async findByCodeOrName(code: string, name: string) {
+    this.where = `code = '${code}' OR name = '${name}'`;
+    const result = await this.select("id, name, code");
+    return result && result[0] ? result[0] : null;
+  }
 }
