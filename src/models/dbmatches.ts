@@ -280,7 +280,33 @@ export class dbMatches extends db {
 
   //Add Match
   async addMatch(match_data: any) {
+    console.log('match_data: ', match_data);
+    // Prepare the insert object based on the matches table DDL
+    const insertData: any = {
+      tournament_id: match_data.tournament_id,
+      match_date: match_data.match_date,
+      venue: match_data.venue || null,
+      format: match_data.format,
+      toss_winner_team_id: match_data.toss_winner_team_id || null,
+      match_winner_team_id: match_data.match_winner_team_id || null,
+      longitude: match_data.longitude || null,
+      latitude: match_data.latitude || null,
+      start_time: match_data.start_time || null,
+      end_time: match_data.end_time || null,
+      status: match_data.status || null,
+      notes_1: match_data.notes_1 || null,
+      total_overs: match_data.total_overs || 0,
+      organizer_id: match_data.organizer_id,
+      current_batting_team: match_data.current_batting_team || null,
+      current_bowling_team: match_data.current_bowling_team || null,
+      team_ids: match_data.team_ids || null,
+      toss_decision: match_data.toss_decision || null,
+      external_match_id: match_data.external_match_id || null
+    };
 
+    // Insert into the matches table
+    const result = await this.insert([insertData]);
+    return result;
   }
 
   //Add Tournament Match Fixture

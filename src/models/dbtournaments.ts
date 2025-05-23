@@ -5,6 +5,7 @@ import {dbTeams} from "./dbteams";
 import {map as lodashMap} from "lodash";
 import moment from "moment";
 import {dbTournamentTeams} from "./dbtournamentteams";
+import { dbMatches } from "./dbmatches";
 
 export class dbTournaments extends db {
   constructor() {
@@ -14,9 +15,15 @@ export class dbTournaments extends db {
 
   // Insert a match into the matches table
   async insertMatch(match_data: any) {
-    // Assuming you have a matches table and an insert method in the base db class
-    // You may want to validate match_data fields here
-    return await this.insert(match_data);
+    // Save current table
+    const prevTable = this.table;
+    // Set table to 'matches'
+    this.table = "matches";
+    // Insert match data
+    const result = await this.insert([match_data]);
+    // Restore previous table
+    this.table = prevTable;
+    return result;
   }
 
   async fetchSeriesList(series_id: number[]) {
@@ -63,9 +70,6 @@ export class dbTournaments extends db {
       rest_days: Number(data.rest_days),
       status: data.status,
       organization_id: organizer_id,
-      organizer_name: data.organizer_name || "",
-      user_id: data.user_id || null,
-      other_data: data.other_data
     };
 
     // Insert tournament and get ID
@@ -126,7 +130,36 @@ export class dbTournaments extends db {
         };
         // Insert into matches table (implement insertMatch in your db class)
         if (typeof this.insertMatch === "function") {
-          await this.insertMatch(match_data);
+            // Prepare match data as per matches table DDL
+            // Format match_date to 'yyyy-mm-dd hh:mm:ss'
+            const matchDateRaw = match.date || match.match_date;
+            const matchDateFormatted = matchDateRaw ? moment(matchDateRaw).format("YYYY-MM-DD HH:mm:ss") : null;
+
+            const matchInsertData: any = {
+              tournament_id: tournament_id,
+              match_date: matchDateFormatted,
+              venue: match.venue?.name || null,
+              format: match.format || data.format,
+              toss_winner_team_id: 0,
+              match_winner_team_id: 0,
+              longitude: match.longitude || null,
+              latitude: match.latitude || null,
+              start_time: (match.date + " " + match.time) || (match.date + " " + match.start_time) || null,
+              end_time: (match.date + " " + (match.end_time || "00:00:00")) || null,
+              status: match.status || "upcoming",
+              notes_1: match.notes_1 || null,
+              total_overs: match.total_overs || data.total_overs || 0,
+              organizer_id: organizer_id,
+              current_batting_team: null,
+              current_bowling_team: null,
+              team_ids: [teamIdsMap[match.team1.id], teamIdsMap[match.team2.id]].join(","),
+              toss_decision: null,
+              external_match_id: match.id ? String(match.id) : null
+            };
+            
+            console.log('matchInsertData: ', matchInsertData);
+            let matchesObj = new dbMatches();
+            await matchesObj.addMatch(matchInsertData);
         }
       }
     }

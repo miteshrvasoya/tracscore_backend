@@ -32,8 +32,10 @@ export class dbTeams extends db {
 
   // Find a team by code or name
   async findByCodeOrName(code: string, name: string) {
-    this.where = `code = '${code}' OR name = '${name}'`;
-    const result = await this.select("id, name, code");
+    console.log('code: ', code);
+    console.log('name: ', name);
+    this.where = `short_name ILIKE '${code}' OR full_name ILIKE '${name}'`;
+    const result = await this.select("id, full_name, short_name");
     return result && result[0] ? result[0] : null;
   }
 }

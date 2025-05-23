@@ -90,24 +90,31 @@ export class db {
     return this.executeQuery(query);
   }
 
-  async insert(data: any[]) {
-    let columns: string[] = Object.keys(data[0]);
+async insert(data: any[]) {
+  if (!data.length) throw new Error("No data provided for insert.");
 
-    let query: string = "INSERT INTO " + this.table + " (" + columns.join(", ") + ") VALUES ('";
+  const columns = Object.keys(data[0]);
+  const valuesList: string[] = [];
 
-    for (let i = 0; i < data.length; i++) {
-      let values: string[] = Object.values(data[i]);
+  for (const row of data) {
+    const formattedValues = columns.map(col => {
+      const val = row[col];
 
-      query += values.join("', '");
-    }
+      if (val === null || val === undefined) return 'NULL';
+      if (typeof val === 'number' || typeof val === 'boolean') return val.toString();
+      if (typeof val === 'string') return `'${val.replace(/'/g, "''")}'`; // escape single quotes
 
-    query += "') returning id";
+      return `'${JSON.stringify(val).replace(/'/g, "''")}'`; // serialize object/array safely
+    });
 
-    // console.log("Insert Query : ", query);
-
-    console.log("Query: ", query);
-    return await this.executeQuery(query);
+    valuesList.push(`(${formattedValues.join(", ")})`);
   }
+
+  const query = `INSERT INTO ${this.table} (${columns.join(", ")}) VALUES ${valuesList.join(", ")} RETURNING id`;
+
+  console.log("Query: ", query);
+  return await this.executeQuery(query);
+}
 
   async insertBulk(data: any[]) {
     let columns: string[] = Object.keys(data[0]);
