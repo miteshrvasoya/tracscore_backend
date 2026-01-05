@@ -10,7 +10,7 @@ export const loginSchema = async (req: Request, res: Response, next: NextFunctio
   const schema = Joi.object({
     email: Joi.string().email().required(),
     password: Joi.string().min(8).required()
-  });
+  }).unknown(true);
 
   const {error} = schemaValidation(schema, req.body);
 
@@ -49,7 +49,7 @@ export const signupSchema = async (req: Request, res: Response, next: NextFuncti
     password: Joi.string().min(8).required(),
     mobile: Joi.string(),
     role: Joi.string()
-  });
+  }).unknown(true);
 
   const {error} = schemaValidation(schema, req.body);
 

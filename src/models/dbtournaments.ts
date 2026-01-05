@@ -38,10 +38,18 @@ export class dbTournaments extends db {
     let teamsObj = new dbTeams();
     let tournamentTeamsObj = new dbTournamentTeams();
 
+    // Get player_id from either player_id or user_id field
+    const player_id = data.player_id || data.user_id;
+    
+    if (!player_id) {
+      return_data.message = "player_id is required to create a tournament";
+      return return_data;
+    }
+
     // Find organizer ID from player_id
-    let findOrganizerId: any[] = await organizerObj.findOrganizerId(data.player_id);
+    let findOrganizerId: any[] = await organizerObj.findOrganizerId(player_id);
     if (!findOrganizerId || !findOrganizerId[0] || !findOrganizerId[0].organizer_id) {
-      return_data.message = "Organizer not found for the given player_id";
+      return_data.message = "Organizer not found for the given player_id. Please create an organization first.";
       return return_data;
     }
     const organizer_id = findOrganizerId[0].organizer_id;
@@ -243,5 +251,144 @@ export class dbTournaments extends db {
     return_data.message = "Tournaments fetched successfully";
     return_data.data = result;
     return return_data;
+  }
+
+  // Get tournament by ID
+  async getTournamentById(tournamentId: number) {
+    this.where = `tournaments.id = ${tournamentId}`;
+    this.join = `
+      LEFT JOIN organizations o ON o.id = tournaments.organization_id
+      LEFT JOIN (
+        SELECT tournament_id, COUNT(*) as matches, 
+               COALESCE(SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END), 0) as matchesCompleted
+        FROM matches
+        GROUP BY tournament_id
+      ) m ON m.tournament_id = tournaments.id
+    `;
+
+    const result = await this.select(`
+      tournaments.id,
+      tournaments.title as name,
+      tournaments.type,
+      tournaments.start_date,
+      tournaments.end_date,
+      tournaments.location,
+      tournaments.description,
+      tournaments.format,
+      tournaments.total_teams as teams_count,
+      tournaments.status,
+      tournaments.win_points,
+      tournaments.draw_points,
+      tournaments.loss_points,
+      tournaments.no_result_points,
+      m.matches as matches_count,
+      m.matchesCompleted as matches_completed,
+      o.organization_name as organizer_name
+    `);
+
+    return result && result[0] ? result[0] : null;
+  }
+
+  // Update tournament
+  async updateTournament(tournamentId: number, updateData: any) {
+    this.where = `WHERE id = ${tournamentId}`;
+    
+    const allowedFields = [
+      'title', 'type', 'start_date', 'end_date', 'location', 'description',
+      'format', 'status', 'win_points', 'draw_points', 'loss_points',
+      'no_result_points', 'rules', 'prizes', 'max_teams', 'registration_open',
+      'public_registration', 'require_approval', 'matches_per_day', 'rest_days'
+    ];
+
+    const data: any = {};
+    allowedFields.forEach(field => {
+      if (updateData[field] !== undefined) {
+        // Map 'name' to 'title' if present
+        if (field === 'title' && updateData['name']) {
+          data[field] = updateData['name'];
+        } else {
+          data[field] = updateData[field];
+        }
+      }
+    });
+
+    return await this.update(data);
+  }
+
+  // Delete tournament
+  async deleteTournament(tournamentId: number) {
+    this.where = `id = ${tournamentId}`;
+    return await this.delete();
+  }
+
+  // Get tournament matches
+  async getTournamentMatches(tournamentId: number) {
+    const query = `
+      SELECT 
+        m.*,
+        t1.short_name as team1_name,
+        t1.full_name as team1_full_name,
+        t2.short_name as  team2_name,
+        t2.full_name as team2_full_name
+      FROM matches m
+      LEFT JOIN teams t1 ON m.team1_id = t1.id
+      LEFT JOIN teams t2 ON m.team2_id = t2.id
+      WHERE m.tournament_id = $1
+      ORDER BY m.match_date ASC
+    `;
+
+    const result = await this.executeQuery(query, [tournamentId]);
+    return result;
+  }
+
+  // Get tournament teams (detailed)
+  async getTournamentTeamsDetailed(tournamentId: number) {
+    const query = `
+      SELECT 
+        t.*,
+        tt.id as tournament_team_id,
+        COUNT(DISTINCT ttp.player_id) as player_count
+      FROM tournament_teams tt
+      INNER JOIN teams t ON tt.team_id = t.id
+      LEFT JOIN tournament_team_players ttp ON ttp.tournament_team_id = tt.id
+      WHERE tt.tournament_id = $1
+      GROUP BY t.id, tt.id
+      ORDER BY t.full_name ASC
+    `;
+
+    const result = await this.executeQuery(query, [tournamentId]);
+    return result;
+  }
+
+  // Get tournament standings
+  async getTournamentStandings(tournamentId: number) {
+    const query = `
+      SELECT 
+        t.id as team_id,
+        t.short_name,
+        t.full_name,
+        t.logo_url,
+        COUNT(m.id) as matches_played,
+        SUM(CASE WHEN m.match_winner_team_id = t.id THEN 1 ELSE 0 END) as wins,
+        SUM(CASE WHEN m.status = 'completed' AND m.match_winner_team_id != t.id AND m.match_winner_team_id != 0 THEN 1 ELSE 0 END) as losses,
+        SUM(CASE WHEN m.status = 'draw' OR m.match_winner_team_id = 0 THEN 1 ELSE 0 END) as draws,
+        SUM(
+          CASE 
+            WHEN m.match_winner_team_id = t.id THEN (SELECT win_points FROM tournaments WHERE id = m.tournament_id)
+            WHEN m.status = 'draw' OR m.match_winner_team_id = 0 THEN (SELECT draw_points FROM tournaments WHERE id = m.tournament_id)
+            WHEN m.status = 'completed' THEN (SELECT loss_points FROM tournaments WHERE id = m.tournament_id)
+            ELSE 0
+          END
+        ) as points
+      FROM teams t
+      INNER JOIN tournament_teams tt ON t.id = tt.team_id
+      LEFT JOIN matches m ON m.tournament_id = tt.tournament_id AND (m.team1_id = t.id OR m.team2_id = t.id)
+      WHERE tt.tournament_id = $1
+      GROUP BY t.id
+      ORDER BY points DESC, wins DESC, matches_played ASC
+    `;
+
+    const result = await this.executeQuery(query, [tournamentId]);
+    return result;
   }
 }

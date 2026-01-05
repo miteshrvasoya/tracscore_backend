@@ -154,4 +154,19 @@ async insert(data: any[]) {
     // Execute the query
     return this.executeQuery(query);
   }
+
+  async delete() {
+    // Start building the query
+    let query: string = `DELETE FROM ${this.table}`;
+
+    // Add WHERE clause (Condition)
+    if (this.where != "") {
+      query += " WHERE " + this.where;
+    } else {
+      throw new Error("DELETE operation requires WHERE clause for safety");
+    }
+
+    // Execute the query
+    return this.executeQuery(query);
+  }
 }

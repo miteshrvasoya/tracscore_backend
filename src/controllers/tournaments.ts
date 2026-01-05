@@ -52,7 +52,8 @@ export const addTournamentSchema = async (req: Request, res: Response, next: Nex
     rest_days: Joi.alternatives().try(Joi.number().integer(), Joi.string().pattern(/^\d+$/)).required(),
     status: Joi.string().trim().required(),
     organizer_name: Joi.string().allow("").default(""),
-    user_id: Joi.string().allow("").default(""),
+    user_id: Joi.alternatives().try(Joi.number().integer(), Joi.string()).allow("").default(""),
+    player_id: Joi.alternatives().try(Joi.number().integer(), Joi.string()).allow("").default(""),
     other_data: Joi.any().allow(null)
   }).unknown(true);
 
@@ -112,7 +113,7 @@ export const fetchTournamentTeams = async (req: Request, res: Response) => {
   sendResponse(res, return_data);
 }
 
-export const listTournaments = async (req: Request, res: Response) => {
+export const listTournaments = async(req: Request, res: Response) => {
   let return_data: responseWithData = {...returnWithDataDefault};
 
   const status:any = req.query.status;
@@ -135,3 +136,138 @@ export const listTournaments = async (req: Request, res: Response) => {
   return_data.message = "Tournaments Fetched Successfully";
   sendResponse(res, return_data);
 };
+
+// Get tournamentID
+export const getTournamentById = async (req: Request, res: Response) => {
+  let return_data: responseWithData = {...returnWithDataDefault};
+
+  try {
+    const { tournamentId } = req.params;
+    let tournamentObj = new dbTournaments();
+    const tournament = await tournamentObj.getTournamentById(Number(tournamentId));
+
+    if (!tournament) {
+      return_data.error = true;
+      return_data.message = "Tournament not found";
+    } else {
+      return_data.error = false;
+      return_data.data = tournament;
+      return_data.message = "Tournament fetched successfully";
+    }
+  } catch (error: any) {
+    return_data.error = true;
+    return_data.message = error.message || "Error fetching tournament";
+  }
+
+  sendResponse(res,return_data);
+}
+
+export const updateTournamentSchema = async (req: Request, res: Response, next: NextFunction) => {
+  const schema = Joi.object({
+    name: Joi.string().optional(),
+    title: Joi.string().optional(),
+  }).unknown(true);
+
+  const {error} = schemaValidation(schema, req.body);
+
+  if (error) {
+    let result : responseWithData = {error : true, message : error.message, data : []}
+    sendResponse(res, result);
+    return;
+  }
+
+  next();
+}
+
+export const updateTournament = async (req: Request, res: Response) => {
+  let return_data: responseWithData = {...returnWithDataDefault};
+
+  try {
+    const { tournamentId } = req.params;
+    let tournamentObj = new dbTournaments();
+    await tournamentObj.updateTournament(Number(tournamentId), req.body);
+
+    return_data.error = false;
+    return_data.message = "Tournament updated successfully";
+  } catch (error: any) {
+    return_data.error = true;
+    return_data.message = error.message || "Error updating tournament";
+  }
+
+  sendResponse(res, return_data);
+}
+
+export const deleteTournament = async (req: Request, res: Response) => {
+  let return_data: responseWithData = {...returnWithDataDefault};
+
+  try {
+    const { tournamentId } = req.params;
+    let tournamentObj = new dbTournaments();
+    await tournamentObj.deleteTournament(Number(tournamentId));
+
+    return_data.error = false;
+    return_data.message = "Tournament deleted successfully";
+  } catch (error: any) {
+    return_data.error = true;
+    return_data.message = error.message || "Error deleting tournament";
+  }
+
+  sendResponse(res, return_data);
+}
+
+export const getTournamentMatchesList = async (req: Request, res: Response) => {
+  let return_data: responseWithData = {...returnWithDataDefault};
+
+  try {
+    const { tournamentId } = req.params;
+    let tournamentObj = new dbTournaments();
+    const matches = await tournamentObj.getTournamentMatches(Number(tournamentId));
+
+    return_data.error = false;
+    return_data.data = matches;
+    return_data.message = "Tournament matches fetched successfully";
+  } catch (error: any) {
+    return_data.error = true;
+    return_data.message = error.message || "Error fetching tournament matches";
+  }
+
+  sendResponse(res, return_data);
+}
+
+export const getTournamentTeamsDetailedList = async (req: Request, res: Response) => {
+  let return_data: responseWithData = {...returnWithDataDefault};
+
+  try {
+    const { tournamentId } = req.params;
+    let tournamentObj = new dbTournaments();
+    const teams = await tournamentObj.getTournamentTeamsDetailed(Number(tournamentId));
+
+    return_data.error = false;
+    return_data.data = teams;
+    return_data.message = "Tournament teams fetched successfully";
+  } catch (error: any) {
+    return_data.error = true;
+    return_data.message = error.message || "Error fetching tournament teams";
+  }
+
+  sendResponse(res, return_data);
+}
+
+export const getTournamentStandingsTable = async (req: Request, res: Response) => {
+  let return_data: responseWithData = {...returnWithDataDefault};
+
+  try {
+    const { tournamentId } = req.params;
+    let tournamentObj = new dbTournaments();
+    const standings = await tournamentObj.getTournamentStandings(Number(tournamentId));
+
+    return_data.error = false;
+    return_data.data = standings;
+    return_data.message = "Tournament standings fetched successfully";
+  } catch (error: any) {
+    return_data.error = true;
+    return_data.message = error.message || "Error fetching tournament standings";
+  }
+
+  sendResponse(res, return_data);
+}
